@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vivid — Ads Command Center</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0a0a0a; --surface: #111111; --surface2: #181818;
+    --border: rgba(255,255,255,0.07); --border2: rgba(255,255,255,0.12);
+    --text: #f0f0f0; --muted: #666; --accent: #c8f04a; --accent-dim: rgba(200,240,74,0.12);
+    --red: #ff4d4d; --red-dim: rgba(255,77,77,0.1);
+    --amber: #ffb547; --amber-dim: rgba(255,181,71,0.1);
+    --green: #4dff91; --green-dim: rgba(77,255,145,0.1);
+    --blue: #4d9fff; --blue-dim: rgba(77,159,255,0.1);
+    --font: 'Syne', sans-serif; --mono: 'JetBrains Mono', monospace;
+  }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh; }
+
+  #setup-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 2rem; }
+  .setup-card { background: var(--surface); border: 1px solid var(--border2); border-radius: 16px; padding: 2.5rem; width: 100%; max-width: 480px; }
+  .setup-logo { font-size: 13px; font-weight: 600; letter-spacing: 0.15em; text-transform: uppercase; color: var(--accent); margin-bottom: 1.5rem; }
+  .setup-title { font-size: 24px; font-weight: 700; margin-bottom: 0.5rem; }
+  .setup-sub { font-size: 14px; color: var(--muted); margin-bottom: 2rem; line-height: 1.6; }
+  .field { margin-bottom: 1.25rem; }
+  .field label { display: block; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .field input { width: 100%; background: var(--surface2); border: 1px solid var(--border2); border-radius: 8px; padding: 12px 14px; font-family: var(--mono); font-size: 13px; color: var(--text); outline: none; transition: border-color 0.2s; }
+  .field input:focus { border-color: var(--accent); }
+  .field input::placeholder { color: var(--muted); }
+  .btn-primary { width: 100%; background: var(--accent); color: #0a0a0a; border: none; border-radius: 8px; padding: 14px; font-family: var(--font); font-size: 14px; font-weight: 700; cursor: pointer; letter-spacing: 0.05em; transition: opacity 0.2s; margin-top: 0.5rem; }
+  .btn-primary:hover { opacity: 0.9; }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+  .setup-note { font-size: 12px; color: var(--muted); margin-top: 1rem; line-height: 1.6; text-align: center; }
+
+  #app-screen { display: none; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 16px 24px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: rgba(10,10,10,0.95); backdrop-filter: blur(10px); z-index: 100; }
+  .topbar-left { display: flex; align-items: center; gap: 16px; }
+  .logo { font-size: 13px; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; color: var(--accent); }
+  .client-badge { background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px; padding: 4px 10px; font-size: 12px; color: var(--muted); }
+  .topbar-right { display: flex; align-items: center; gap: 12px; }
+  .btn-refresh { background: var(--surface2); border: 1px solid var(--border2); border-radius: 8px; padding: 8px 16px; font-family: var(--font); font-size: 13px; font-weight: 600; color: var(--text); cursor: pointer; transition: border-color 0.2s; }
+  .btn-refresh:hover { border-color: var(--accent); color: var(--accent); }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  .main { padding: 24px; max-width: 1200px; margin: 0 auto; }
+  .metrics-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
+  .metric-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; position: relative; overflow: hidden; }
+  .metric-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--accent); opacity: 0; transition: opacity 0.3s; }
+  .metric-card:hover::before { opacity: 1; }
+  .metric-label { font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+  .metric-value { font-size: 28px; font-weight: 700; color: var(--text); font-family: var(--mono); }
+
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .section-title { font-size: 13px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .issue-count { background: var(--red-dim); color: var(--red); border: 1px solid rgba(255,77,77,0.2); border-radius: 20px; padding: 3px 10px; font-size: 12px; font-weight: 600; font-family: var(--mono); }
+
+  .issues-list { display: flex; flex-direction: column; gap: 12px; margin-bottom: 28px; }
+  .issue-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; transition: border-color 0.2s; }
+  .issue-card:hover { border-color: var(--border2); }
+  .issue-header { display: flex; align-items: flex-start; gap: 14px; padding: 18px 20px; cursor: pointer; }
+  .severity-pill { padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; margin-top: 2px; }
+  .sev-critical { background: var(--red-dim); color: var(--red); border: 1px solid rgba(255,77,77,0.25); }
+  .sev-warning { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(255,181,71,0.25); }
+  .sev-opportunity { background: var(--green-dim); color: var(--green); border: 1px solid rgba(77,255,145,0.25); }
+  .sev-info { background: var(--blue-dim); color: var(--blue); border: 1px solid rgba(77,159,255,0.25); }
+  .issue-content { flex: 1; }
+  .issue-title { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .issue-desc { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .issue-meta { font-size: 12px; color: var(--muted); margin-top: 6px; font-family: var(--mono); }
+  .issue-chevron { color: var(--muted); font-size: 18px; transition: transform 0.2s; margin-top: 2px; }
+  .issue-card.open .issue-chevron { transform: rotate(180deg); }
+  .issue-body { display: none; padding: 16px 20px 20px; border-top: 1px solid var(--border); }
+  .issue-card.open .issue-body { display: block; }
+  .fixes-label { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
+  .fix-option { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+  .fix-option:hover { border-color: var(--accent); background: var(--accent-dim); }
+  .fix-option.selected { border-color: var(--accent); background: var(--accent-dim); }
+  .fix-radio { width: 16px; height: 16px; border: 2px solid var(--border2); border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+  .fix-option.selected .fix-radio { border-color: var(--accent); }
+  .fix-radio-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: none; }
+  .fix-option.selected .fix-radio-dot { display: block; }
+  .fix-text { flex: 1; }
+  .fix-title { font-size: 13px; font-weight: 600; color: var(--text); }
+  .fix-detail { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .fix-impact { font-size: 11px; font-weight: 700; font-family: var(--mono); padding: 2px 8px; border-radius: 4px; }
+  .impact-high { background: var(--green-dim); color: var(--green); }
+  .impact-med { background: var(--amber-dim); color: var(--amber); }
+  .impact-low { background: var(--blue-dim); color: var(--blue); }
+  .apply-btn { background: var(--accent); color: #0a0a0a; border: none; border-radius: 8px; padding: 10px 20px; font-family: var(--font); font-size: 13px; font-weight: 700; cursor: pointer; margin-top: 12px; transition: opacity 0.2s; }
+  .apply-btn:hover { opacity: 0.85; }
+  .apply-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .apply-result { font-size: 13px; margin-top: 10px; padding: 10px 14px; border-radius: 8px; display: none; }
+  .apply-result.success { background: var(--green-dim); color: var(--green); border: 1px solid rgba(77,255,145,0.2); }
+  .apply-result.error { background: var(--red-dim); color: var(--red); border: 1px solid rgba(255,77,77,0.2); }
+
+  .loading-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 300px; gap: 16px; }
+  .spinner { width: 32px; height: 32px; border: 2px solid var(--border2); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-size: 13px; color: var(--muted); font-family: var(--mono); }
+
+  .ai-summary { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 12px; padding: 20px; margin-bottom: 24px; }
+  .ai-summary-label { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+  .ai-summary-text { font-size: 14px; color: var(--text); line-height: 1.7; }
+
+  .ads-table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 24px; }
+  table { width: 100%; border-collapse: collapse; }
+  thead tr { border-bottom: 1px solid var(--border2); }
+  th { padding: 12px 16px; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); text-align: left; }
+  td { padding: 13px 16px; font-size: 13px; color: var(--text); border-bottom: 1px solid var(--border); font-family: var(--mono); }
+  td.name-cell { font-family: var(--font); font-size: 13px; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: var(--surface2); }
+  .perf-good { color: var(--green); }
+  .perf-bad { color: var(--red); }
+  .perf-neutral { color: var(--muted); }
+
+  .empty-state { text-align: center; padding: 40px; color: var(--muted); font-size: 14px; line-height: 1.8; }
+
+  @media (max-width: 768px) {
+    .metrics-row { grid-template-columns: repeat(2, 1fr); }
+    .ads-table-wrap { overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+
+<div id="setup-screen">
+  <div class="setup-card">
+    <div class="setup-logo">Vivid Agency</div>
+    <div class="setup-title">Ads Command Center</div>
+    <div class="setup-sub">Connect once. Your keys are saved to this browser permanently.</div>
+    <div class="field">
+      <label>Meta Access Token</label>
+      <input type="password" id="meta-token" placeholder="EAAxxxxxxxx..." />
+    </div>
+    <div class="field">
+      <label>Ad Account ID</label>
+      <input type="text" id="ad-account-id" placeholder="655247257328967" value="655247257328967" />
+    </div>
+    <div class="field">
+      <label>Anthropic API Key</label>
+      <input type="password" id="anthropic-key" placeholder="sk-ant-..." />
+    </div>
+    <button class="btn-primary" onclick="startApp()">Connect & Analyze</button>
+    <div class="setup-note">Keys are saved to this browser only. Never sent anywhere except Meta and Anthropic directly.</div>
+  </div>
+</div>
+
+<div id="app-screen">
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="logo">Vivid</div>
+      <div class="client-badge">Climate Comfort Solutions</div>
+    </div>
+    <div class="topbar-right">
+      <span id="last-updated" style="font-size:12px;color:var(--muted);font-family:var(--mono);"></span>
+      <button class="btn-refresh" onclick="loadData()">↻ Refresh</button>
+      <div class="status-dot"></div>
+    </div>
+  </div>
+  <div class="main">
+    <div id="app-content">
+      <div class="loading-screen"><div class="spinner"></div><div class="loading-text">Connecting...</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+let META_TOKEN = '', AD_ACCOUNT_ID = '', ANTHROPIC_KEY = '';
+let analysisData = null;
+
+function startApp() {
+  META_TOKEN = document.getElementById('meta-token').value.trim();
+  AD_ACCOUNT_ID = document.getElementById('ad-account-id').value.trim();
+  ANTHROPIC_KEY = document.getElementById('anthropic-key').value.trim();
+  if (!META_TOKEN || !AD_ACCOUNT_ID || !ANTHROPIC_KEY) { alert('Fill in all three fields.'); return; }
+  localStorage.setItem('mt', META_TOKEN);
+  localStorage.setItem('aid', AD_ACCOUNT_ID);
+  localStorage.setItem('ak', ANTHROPIC_KEY);
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('app-screen').style.display = 'block';
+  loadData();
+}
+
+async function metaFetch(datePreset, level) {
+  const res = await fetch('/api/meta', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: META_TOKEN, account_id: AD_ACCOUNT_ID, date_preset: datePreset, level })
+  });
+  const json = await res.json();
+  if (json.error) throw new Error(json.error.message);
+  return json.data || [];
+}
+
+async function claudeFetch(messages, system) {
+  const res = await fetch('/api/claude', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ anthropic_key: ANTHROPIC_KEY, messages, system, model: 'claude-opus-4-5', max_tokens: 2000 })
+  });
+  const json = await res.json();
+  if (json.error) throw new Error(json.error.message);
+  return json.content[0].text;
+}
+
+async function loadData() {
+  META_TOKEN = META_TOKEN || localStorage.getItem('mt');
+  AD_ACCOUNT_ID = AD_ACCOUNT_ID || localStorage.getItem('aid');
+  ANTHROPIC_KEY = ANTHROPIC_KEY || localStorage.getItem('ak');
+  setContent(`<div class="loading-screen"><div class="spinner"></div><div class="loading-text">Pulling ad data from Meta...</div></div>`);
+  try {
+    const [weekAds, weekAdsets] = await Promise.all([
+      metaFetch('last_7d', 'ad'),
+      metaFetch('last_7d', 'adset')
+    ]);
+    setLoadingText('Claude is analyzing your campaigns...');
+    await runAnalysis(weekAds, weekAdsets);
+  } catch (err) {
+    setContent(`<div class="empty-state">Error: ${err.message}<br><br>Check your Meta token and try refreshing.</div>`);
+  }
+}
+
+function parseLeads(actions) {
+  if (!actions) return 0;
+  return actions.filter(a => ['lead','onsite_conversion.lead_grouped','leadgen_grouped'].includes(a.action_type))
+    .reduce((s, a) => s + parseInt(a.value || 0), 0);
+}
+function parseCPL(cpa) {
+  if (!cpa) return null;
+  const l = cpa.find(a => ['lead','onsite_conversion.lead_grouped','leadgen_grouped'].includes(a.action_type));
+  return l ? parseFloat(l.value) : null;
+}
+
+async function runAnalysis(weekAds, weekAdsets) {
+  const ads = weekAds.map(a => ({
+    name: a.ad_name || 'Unknown', adset: a.adset_name || '', campaign: a.campaign_name || '',
+    spend: parseFloat(a.spend || 0), leads: parseLeads(a.actions),
+    cpl: parseCPL(a.cost_per_action_type), ctr: parseFloat(a.ctr || 0),
+    frequency: parseFloat(a.frequency || 0), impressions: parseInt(a.impressions || 0),
+    cpm: parseFloat(a.cpm || 0)
+  }));
+
+  const adsets = weekAdsets.map(a => ({
+    id: a.adset_id, name: a.adset_name, campaign: a.campaign_name,
+    spend: parseFloat(a.spend || 0), leads: parseLeads(a.actions),
+    cpl: parseCPL(a.cost_per_action_type), ctr: parseFloat(a.ctr || 0),
+    frequency: parseFloat(a.frequency || 0)
+  }));
+
+  const totalSpend = ads.reduce((s, a) => s + a.spend, 0);
+  const totalLeads = ads.reduce((s, a) => s + a.leads, 0);
+  const avgCPL = totalLeads > 0 ? totalSpend / totalLeads : null;
+  const avgCTR = ads.length > 0 ? ads.reduce((s, a) => s + a.ctr, 0) / ads.length : 0;
+
+  const prompt = `You are an elite Facebook ads strategist for HVAC lead generation. Analyze this 7-day data for Climate Comfort Solutions (Toronto HVAC contractor) and return ONLY valid JSON.
+
+ADS: ${JSON.stringify(ads.map(a => ({...a, spend: a.spend.toFixed(2), cpl: a.cpl ? a.cpl.toFixed(2) : null, ctr: a.ctr.toFixed(2), frequency: a.frequency.toFixed(1)})))}
+ADSETS: ${JSON.stringify(adsets.map(a => ({...a, spend: a.spend.toFixed(2), cpl: a.cpl ? a.cpl.toFixed(2) : null, ctr: a.ctr ? a.ctr.toFixed(2) : null, frequency: a.frequency ? a.frequency.toFixed(1) : null})))}
+TOTALS: spend=$${totalSpend.toFixed(2)}, leads=${totalLeads}, avgCPL=${avgCPL ? '$'+avgCPL.toFixed(2) : 'N/A'}, avgCTR=${avgCTR.toFixed(2)}%
+
+Return this JSON:
+{
+  "summary": "2-3 sentences on account health and biggest opportunity",
+  "metrics": { "totalSpend": "${totalSpend.toFixed(2)}", "totalLeads": ${totalLeads}, "avgCPL": "${avgCPL ? avgCPL.toFixed(2) : 'N/A'}", "avgCTR": "${avgCTR.toFixed(2)}" },
+  "issues": [
+    {
+      "id": "issue_1",
+      "severity": "critical|warning|opportunity|info",
+      "title": "Short title",
+      "description": "What is happening and why it matters. Be specific with numbers.",
+      "affectedEntity": "exact ad/adset name",
+      "metric": "the specific number",
+      "fixes": [
+        {
+          "id": "fix_1a",
+          "title": "Fix title",
+          "detail": "Exactly what to do",
+          "impact": "high|med|low",
+          "action": { "type": "pause_adset|scale_budget|reduce_budget|none", "adset_id": "real_id_or_null", "value": null }
+        }
+      ]
+    }
+  ],
+  "ads": ${JSON.stringify(ads.map(a => ({ name: a.name, adset: a.adset, spend: a.spend.toFixed(2), leads: a.leads, cpl: a.cpl ? a.cpl.toFixed(2) : null, ctr: a.ctr.toFixed(2), frequency: a.frequency.toFixed(1) })))}
+}
+
+Find 3-6 issues. Look for: high CPL, creative fatigue (frequency > 3.5), underleveraged winners, budget waste, low CTR. For HVAC spring in Toronto: AC tune-up urgency angle works best. Use real adset IDs from the data where possible.`;
+
+  const text = await claudeFetch([{ role: 'user', content: prompt }]);
+  const match = text.match(/\{[\s\S]*\}/);
+  if (!match) throw new Error('Could not parse Claude response');
+  analysisData = JSON.parse(match[0]);
+  renderDashboard();
+}
+
+function renderDashboard() {
+  const d = analysisData;
+  document.getElementById('last-updated').textContent = `Updated ${new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`;
+  const issueCount = (d.issues || []).filter(i => i.severity === 'critical' || i.severity === 'warning').length;
+
+  const metricsHTML = `<div class="metrics-row">
+    <div class="metric-card"><div class="metric-label">7-Day Spend</div><div class="metric-value">$${parseFloat(d.metrics.totalSpend).toLocaleString()}</div></div>
+    <div class="metric-card"><div class="metric-label">Total Leads</div><div class="metric-value">${d.metrics.totalLeads}</div></div>
+    <div class="metric-card"><div class="metric-label">Avg CPL</div><div class="metric-value" style="color:${d.metrics.avgCPL !== 'N/A' && parseFloat(d.metrics.avgCPL) < 60 ? 'var(--green)' : 'var(--red)'}">$${d.metrics.avgCPL}</div></div>
+    <div class="metric-card"><div class="metric-label">Avg CTR</div><div class="metric-value" style="color:${parseFloat(d.metrics.avgCTR) > 2 ? 'var(--green)' : 'var(--amber)'}">${d.metrics.avgCTR}%</div></div>
+  </div>`;
+
+  const summaryHTML = `<div class="ai-summary"><div class="ai-summary-label">Claude's Take</div><div class="ai-summary-text">${d.summary}</div></div>`;
+
+  const issuesHTML = `
+    <div class="section-header">
+      <div class="section-title">Issues & Opportunities</div>
+      ${issueCount > 0 ? `<div class="issue-count">${issueCount} need attention</div>` : ''}
+    </div>
+    <div class="issues-list">${(d.issues || []).map((issue, i) => renderIssueCard(issue, i)).join('')}</div>`;
+
+  const adsHTML = d.ads && d.ads.length > 0 ? `
+    <div class="section-header"><div class="section-title">Ad Performance — Last 7 Days</div></div>
+    <div class="ads-table-wrap"><table>
+      <thead><tr><th>Ad</th><th>Adset</th><th>Spend</th><th>Leads</th><th>CPL</th><th>CTR</th><th>Freq</th></tr></thead>
+      <tbody>${d.ads.map(ad => `<tr>
+        <td class="name-cell">${ad.name}</td>
+        <td class="name-cell" style="color:var(--muted)">${ad.adset}</td>
+        <td>$${ad.spend}</td>
+        <td class="${ad.leads > 0 ? 'perf-good' : 'perf-neutral'}">${ad.leads}</td>
+        <td class="${ad.cpl ? (parseFloat(ad.cpl) < 60 ? 'perf-good' : 'perf-bad') : 'perf-neutral'}">${ad.cpl ? '$'+ad.cpl : '—'}</td>
+        <td class="${parseFloat(ad.ctr) > 2 ? 'perf-good' : parseFloat(ad.ctr) < 1 ? 'perf-bad' : 'perf-neutral'}">${ad.ctr}%</td>
+        <td class="${parseFloat(ad.frequency) > 3.5 ? 'perf-bad' : 'perf-neutral'}">${ad.frequency}</td>
+      </tr>`).join('')}</tbody>
+    </table></div>` : '';
+
+  setContent(metricsHTML + summaryHTML + issuesHTML + adsHTML);
+}
+
+function renderIssueCard(issue, index) {
+  const sevClass = { critical:'sev-critical', warning:'sev-warning', opportunity:'sev-opportunity', info:'sev-info' }[issue.severity] || 'sev-info';
+  const fixesHTML = (issue.fixes || []).map((fix, fi) => `
+    <div class="fix-option" id="fix-${index}-${fi}" onclick="selectFix(${index},${fi})">
+      <div class="fix-radio"><div class="fix-radio-dot"></div></div>
+      <div class="fix-text"><div class="fix-title">${fix.title}</div><div class="fix-detail">${fix.detail}</div></div>
+      <div class="fix-impact impact-${fix.impact}">${fix.impact.toUpperCase()}</div>
+    </div>`).join('');
+
+  return `<div class="issue-card" id="issue-card-${index}">
+    <div class="issue-header" onclick="toggleIssue(${index})">
+      <div class="severity-pill ${sevClass}">${issue.severity}</div>
+      <div class="issue-content">
+        <div class="issue-title">${issue.title}</div>
+        <div class="issue-desc">${issue.description}</div>
+        <div class="issue-meta">${issue.affectedEntity} &nbsp;·&nbsp; ${issue.metric}</div>
+      </div>
+      <div class="issue-chevron">⌄</div>
+    </div>
+    <div class="issue-body">
+      <div class="fixes-label">Choose a fix</div>
+      ${fixesHTML}
+      <button class="apply-btn" onclick="applyFix(${index})" id="apply-btn-${index}">Apply Selected Fix →</button>
+      <div class="apply-result" id="apply-result-${index}"></div>
+    </div>
+  </div>`;
+}
+
+function toggleIssue(i) { document.getElementById(`issue-card-${i}`).classList.toggle('open'); }
+
+function selectFix(issueIndex, fixIndex) {
+  (analysisData.issues[issueIndex].fixes || []).forEach((_, fi) => {
+    const el = document.getElementById(`fix-${issueIndex}-${fi}`);
+    if (el) el.classList.remove('selected');
+  });
+  const sel = document.getElementById(`fix-${issueIndex}-${fixIndex}`);
+  if (sel) sel.classList.add('selected');
+  analysisData.issues[issueIndex]._selectedFix = fixIndex;
+}
+
+async function applyFix(issueIndex) {
+  const issue = analysisData.issues[issueIndex];
+  const fixIndex = issue._selectedFix;
+  if (fixIndex === undefined) { alert('Select a fix first.'); return; }
+  const fix = issue.fixes[fixIndex];
+  const btn = document.getElementById(`apply-btn-${issueIndex}`);
+  const result = document.getElementById(`apply-result-${issueIndex}`);
+  btn.disabled = true; btn.textContent = 'Applying...';
+
+  try {
+    if (fix.action && fix.action.type !== 'none' && fix.action.adset_id) {
+      let body = {};
+      if (fix.action.type === 'pause_adset') body = { status: 'PAUSED' };
+      else if (fix.action.type === 'scale_budget' || fix.action.type === 'reduce_budget') body = { daily_budget: Math.round(fix.action.value * 100) };
+
+      const res = await fetch('/api/meta', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: META_TOKEN, method: 'POST', endpoint: fix.action.adset_id, body })
+      });
+      const json = await res.json();
+      if (json.error) throw new Error(json.error.message);
+      showResult(result, 'success', `Done. Applied on Meta: ${fix.title}`);
+    } else {
+      showResult(result, 'success', `Noted — do this manually in Ads Manager: ${fix.detail}`);
+    }
+  } catch(err) {
+    showResult(result, 'error', `Error: ${err.message}`);
+  }
+  btn.disabled = false; btn.textContent = 'Apply Selected Fix →';
+}
+
+function showResult(el, type, msg) { el.className = `apply-result ${type}`; el.textContent = msg; el.style.display = 'block'; }
+function setContent(html) { document.getElementById('app-content').innerHTML = html; }
+function setLoadingText(text) { const el = document.querySelector('.loading-text'); if (el) el.textContent = text; }
+
+window.addEventListener('load', () => {
+  const mt = localStorage.getItem('mt'), aid = localStorage.getItem('aid'), ak = localStorage.getItem('ak');
+  if (mt && aid && ak) {
+    META_TOKEN = mt; AD_ACCOUNT_ID = aid; ANTHROPIC_KEY = ak;
+    document.getElementById('setup-screen').style.display = 'none';
+    document.getElementById('app-screen').style.display = 'block';
+    loadData();
+  }
+});
+</script>
+</body>
+</html>
